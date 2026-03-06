@@ -125,10 +125,8 @@ class CupsClient
         $response = $this->sendRequest($request, '/');
 
         $printers = [];
-        $printerAttributes = $response->getPrinterAttributes();
 
-        if (!empty($printerAttributes)) {
-            // Single printer response
+        foreach ($response->getAllPrinterAttributes() as $printerAttributes) {
             $uri = $printerAttributes['printer-uri-supported'] ?? '';
             $printers[] = Printer::fromAttributes($uri, $printerAttributes);
         }
@@ -201,7 +199,7 @@ class CupsClient
      * @param string $printerName The printer name
      * @param bool $myJobs Only return jobs owned by the requesting user
      * @param string $whichJobs 'completed', 'not-completed', or 'all'
-     * @return array<int, array<string, mixed>>
+     * @return list<array<string, mixed>>
      * @throws ConnectionException
      * @throws IppException
      */
@@ -228,7 +226,7 @@ class CupsClient
             );
         }
 
-        return $response->getJobAttributes();
+        return $response->getAllJobAttributes();
     }
 
     /**

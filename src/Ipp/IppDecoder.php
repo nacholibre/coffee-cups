@@ -19,7 +19,7 @@ class IppDecoder
     }
 
     /**
-     * @return array{version: array{major: int, minor: int}, statusCode: int, requestId: int, attributes: array<string, array<string, mixed>>}
+     * @return array{version: array{major: int, minor: int}, statusCode: int, requestId: int, attributes: array<string, list<array<string, mixed>>>}
      * @throws IppException
      */
     public function decode(): array
@@ -54,12 +54,16 @@ class IppDecoder
     }
 
     /**
-     * @return array<string, array<string, mixed>>
+     * Each group type maps to a list of attribute sets. For example, a Get-Jobs
+     * response contains multiple job-attributes groups, one per job.
+     *
+     * @return array<string, list<array<string, mixed>>>
      */
     private function readAttributes(): array
     {
         $groups = [];
-        $currentGroup = null;
+        $currentGroupName = null;
+        $currentGroupIndex = -1;
         $currentName = '';
 
         while ($this->offset < strlen($this->data)) {
@@ -71,7 +75,7 @@ class IppDecoder
                     break;
                 }
 
-                $currentGroup = match ($tag) {
+                $currentGroupName = match ($tag) {
                     IppAttributeGroup::OPERATION_ATTRIBUTES->value => 'operation',
                     IppAttributeGroup::JOB_ATTRIBUTES->value => 'job',
                     IppAttributeGroup::PRINTER_ATTRIBUTES->value => 'printer',
@@ -79,14 +83,18 @@ class IppDecoder
                     default => 'unknown',
                 };
 
-                if (!isset($groups[$currentGroup])) {
-                    $groups[$currentGroup] = [];
+                if (!isset($groups[$currentGroupName])) {
+                    $groups[$currentGroupName] = [];
                 }
+
+                // Each occurrence of a group tag starts a new attribute set
+                $groups[$currentGroupName][] = [];
+                $currentGroupIndex = count($groups[$currentGroupName]) - 1;
 
                 continue;
             }
 
-            if ($currentGroup === null) {
+            if ($currentGroupName === null) {
                 throw new IppException('Attribute found before attribute group tag');
             }
 
@@ -101,17 +109,19 @@ class IppDecoder
             $valueLength = $this->readShort();
             $value = $this->readValue($tag, $valueLength);
 
-            // Store the attribute
-            if (!isset($groups[$currentGroup][$currentName])) {
-                $groups[$currentGroup][$currentName] = $value;
+            // Store the attribute in the current group's current set
+            $currentSet = &$groups[$currentGroupName][$currentGroupIndex];
+            if (!isset($currentSet[$currentName])) {
+                $currentSet[$currentName] = $value;
             } else {
                 // Multi-valued attribute
-                if (!is_array($groups[$currentGroup][$currentName]) ||
-                    !array_is_list($groups[$currentGroup][$currentName])) {
-                    $groups[$currentGroup][$currentName] = [$groups[$currentGroup][$currentName]];
+                if (!is_array($currentSet[$currentName]) ||
+                    !array_is_list($currentSet[$currentName])) {
+                    $currentSet[$currentName] = [$currentSet[$currentName]];
                 }
-                $groups[$currentGroup][$currentName][] = $value;
+                $currentSet[$currentName][] = $value;
             }
+            unset($currentSet);
         }
 
         return $groups;

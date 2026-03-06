@@ -17,7 +17,7 @@ class IppResponse
     private int $statusCode;
     private int $requestId;
 
-    /** @var array<string, array<string, mixed>> */
+    /** @var array<string, list<array<string, mixed>>> */
     private array $attributes;
 
     /**
@@ -63,7 +63,7 @@ class IppResponse
     }
 
     /**
-     * @return array<string, array<string, mixed>>
+     * @return array<string, list<array<string, mixed>>>
      */
     public function getAttributes(): array
     {
@@ -71,32 +71,58 @@ class IppResponse
     }
 
     /**
+     * Get the first operation attributes set.
+     *
      * @return array<string, mixed>
      */
     public function getOperationAttributes(): array
     {
-        return $this->attributes['operation'] ?? [];
+        return $this->attributes['operation'][0] ?? [];
     }
 
     /**
+     * Get the first job attributes set (for single-job responses like Print-Job).
+     *
      * @return array<string, mixed>
      */
     public function getJobAttributes(): array
+    {
+        return $this->attributes['job'][0] ?? [];
+    }
+
+    /**
+     * Get all job attribute sets (for multi-job responses like Get-Jobs).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getAllJobAttributes(): array
     {
         return $this->attributes['job'] ?? [];
     }
 
     /**
+     * Get the first printer attributes set (for single-printer responses like Get-Printer-Attributes).
+     *
      * @return array<string, mixed>
      */
     public function getPrinterAttributes(): array
+    {
+        return $this->attributes['printer'][0] ?? [];
+    }
+
+    /**
+     * Get all printer attribute sets (for multi-printer responses like CUPS-Get-Printers).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getAllPrinterAttributes(): array
     {
         return $this->attributes['printer'] ?? [];
     }
 
     public function getAttribute(string $group, string $name): mixed
     {
-        return $this->attributes[$group][$name] ?? null;
+        return $this->attributes[$group][0][$name] ?? null;
     }
 
     public function getJobId(): ?int
